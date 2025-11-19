@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>말초신경손상: 대화형 요약</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'sans-serif'],
+                    },
+                    colors: {
+                        teal: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            300: '#5eead4',
+                            400: '#2dd4bf',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+        
+        html { scroll-behavior: smooth; }
+        body { 
+            font-family: 'Noto Sans KR', sans-serif; 
+            -webkit-font-smoothing: antialiased;
+            scroll-padding-top: 80px;
+        }
+
+        /* Custom Scrollbar for horizontal nav */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (max-width: 768px) { .chart-container { height: 300px; } }
+
+        /* Interactive Diagram Styles */
+        .classification-node {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            border-left-width: 4px;
+            overflow: hidden;
+        }
+        .classification-node::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(90deg, rgba(13,148,136,0.1) 0%, rgba(255,255,255,0) 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .classification-node:hover {
+            transform: translateX(6px);
+            background-color: #f8fafc;
+        }
+        .classification-node:hover::before { opacity: 1; }
+        
+        .classification-node.active {
+            border-left-color: #0d9488;
+            background-color: white;
+            box-shadow: 0 4px 12px rgba(13, 148, 136, 0.15);
+            z-index: 10;
+        }
+        /* Arrow Indicator for Active Item */
+        .classification-node.active::after {
+            content: '';
+            position: absolute;
+            right: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 8px 0 8px 8px;
+            border-color: transparent transparent transparent #0d9488; /* Only visible on desktop usually, adjusted below */
+            display: none;
+        }
+        @media (min-width: 1024px) {
+            .classification-node.active::after { display: block; }
+        }
+
+        /* Hierarchy Lines */
+        .hierarchy-line {
+            position: absolute;
+            left: -24px; top: 0; bottom: 0; width: 2px;
+            background: #cbd5e1;
+        }
+        .hierarchy-connector {
+            position: absolute;
+            left: -24px; top: 50%; width: 24px; height: 2px;
+            background: #cbd5e1;
+        }
+
+        /* Text Highlight */
+        .highlight-text {
+            font-weight: 800;
+            color: #0f766e;
+            position: relative;
+            display: inline-block;
+        }
+        .highlight-text::after {
+            content: '';
+            position: absolute;
+            bottom: 1px; left: 0; width: 100%; height: 30%;
+            background-color: #ccfbf1; /* teal-100 */
+            z-index: -1;
+            opacity: 0.6;
+        }
+        
+        /* Custom Gradient Background for Body */
+        .bg-pattern {
+            background-color: #fafaf9;
+            background-image: radial-gradient(#e7e5e4 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+    </style>
+</head>
+<body class="bg-pattern text-stone-800">
+
+    <!-- Header -->
+    <header class="sticky top-0 bg-white/80 backdrop-blur-lg border-b border-stone-200 z-50 w-full">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-8 bg-teal-600 rounded-full"></div>
+                <h1 class="text-xl font-black text-stone-800 tracking-tight">말초신경손상 요약</h1>
+            </div>
+            <!-- Mobile Horizontal Scroll Nav -->
+            <div class="w-full sm:w-auto overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+                <div class="flex sm:gap-1 min-w-max">
+                    <a href="#home" class="nav-link px-3 py-2 text-sm font-medium text-stone-600 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors">소개</a>
+                    <a href="#structure" class="nav-link px-3 py-2 text-sm font-medium text-stone-600 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors">구조</a>
+                    <a href="#classification" class="nav-link px-3 py-2 text-sm font-medium text-stone-600 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors">분류</a>
+                    <a href="#process" class="nav-link px-3 py-2 text-sm font-medium text-stone-600 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors">회복</a>
+                    <a href="#diagnosis" class="nav-link px-3 py-2 text-sm font-medium text-stone-600 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors">진단</a>
+                    <a href="#treatment" class="nav-link px-3 py-2 text-sm font-medium text-stone-600 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors">치료</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main>
+        <!-- Hero Section -->
+        <section id="home" class="relative py-20 sm:py-32 overflow-hidden">
+            <!-- Decorative Background Blob -->
+            <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-teal-100/50 rounded-full blur-3xl -z-10 opacity-60 pointer-events-none"></div>
+            
+            <div class="container mx-auto px-4 text-center relative z-10">
+                <span class="inline-block py-1 px-3 rounded-full bg-teal-100 text-teal-800 text-xs font-bold tracking-widest uppercase mb-6 shadow-sm">Interactive Study Guide</span>
+                <h2 class="text-5xl sm:text-6xl font-black text-stone-900 tracking-tight mb-6 leading-tight">
+                    말초신경손상<span class="text-teal-600">.</span>
+                </h2>
+                <p class="text-xl sm:text-2xl font-medium text-stone-500 max-w-2xl mx-auto">
+                    안산대학교 물리치료학과 심경섭 교수
+                </p>
+                <div class="mt-10 animate-bounce text-stone-400">
+                    <svg class="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- Structure Section -->
+        <section id="structure" class="py-20 bg-white border-y border-stone-100">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl font-bold text-stone-900">신경의 구조: <span class="text-teal-600">3중 보호막</span></h2>
+                    <p class="mt-4 text-lg text-stone-600 max-w-2xl mx-auto">
+                        신경 손상 분류의 기준이 되는 세 가지 막의 구조를 입체적으로 확인하세요.
+                    </p>
+                </div>
+                
+                <!-- 3D-like Layered Design -->
+                <div class="max-w-4xl mx-auto">
+                    <div class="relative bg-stone-100 p-8 sm:p-10 rounded-3xl shadow-xl border border-stone-200 transition-transform hover:scale-[1.01] duration-500">
+                        <div class="absolute top-4 right-6 bg-stone-800 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg z-20">1. 가장 바깥</div>
+                        <h3 class="text-2xl font-bold text-stone-800 mb-2">신경바깥막 (Epineurium)</h3>
+                        <p class="text-stone-600 mb-8">신경 전체를 감싸며 혈관과 림프관이 분포함</p>
+
+                        <!-- Inner Layer 1 -->
+                        <div class="relative bg-white p-8 sm:p-10 rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)] border border-stone-200 ml-4 sm:ml-12 transition-transform hover:translate-x-2 duration-300">
+                            <div class="absolute top-4 right-6 bg-stone-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg z-20">2. 중간</div>
+                            <h3 class="text-xl font-bold text-stone-800 mb-2">신경다발막 (Perineurium)</h3>
+                            <p class="text-stone-600 mb-8">신경섬유 다발(Fascicle)을 감싸 보호함</p>
+
+                            <!-- Inner Layer 2 -->
+                            <div class="relative bg-teal-50 p-8 rounded-xl shadow-inner border border-teal-100 ml-4 sm:ml-12 ring-4 ring-teal-100/50">
+                                <div class="absolute top-4 right-6 bg-teal-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg z-20">3. 가장 안쪽</div>
+                                <h3 class="text-lg font-bold text-teal-900 mb-2">신경속막 (Endoneurium)</h3>
+                                <p class="text-teal-700 text-sm mb-4">개별 신경섬유를 직접 감싸는 섬세한 막</p>
+                                
+                                <div class="flex items-center justify-center bg-white p-4 rounded-lg shadow-sm border border-teal-100">
+                                    <div class="w-3 h-3 rounded-full bg-yellow-400 mr-2 animate-pulse"></div>
+                                    <span class="font-bold text-stone-800">⚡️ 축삭 (Axon) + 말이집 (Myelin)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Classification Section -->
+        <section id="classification" class="py-20 bg-stone-50">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl font-bold text-stone-900">손상 분류: <span class="text-teal-600">Seddon & Sunderland</span></h2>
+                    <p class="mt-4 text-lg text-stone-600 max-w-2xl mx-auto">
+                        <span class="highlight-text">왼쪽(또는 위)의 항목</span>을 클릭하여 분류별 해부학적 변화와 예후를 비교하세요.
+                    </p>
+                </div>
+                
+                <div class="mt-8 flex flex-col lg:flex-row gap-8 items-stretch max-w-6xl mx-auto">
+                    <!-- Interactive List -->
+                    <div class="lg:w-5/12 bg-white rounded-2xl shadow-lg border border-stone-100 overflow-hidden flex flex-col">
+                        <div class="p-4 bg-stone-100 border-b border-stone-200">
+                            <h3 class="text-sm font-bold text-stone-500 uppercase tracking-wider">분류 체계도</h3>
+                        </div>
+                        <div class="p-6 space-y-6 flex-grow overflow-y-auto">
+                            <!-- Node 1 -->
+                            <div class="classification-node border-l-stone-300 pl-4 py-2 rounded-r active" data-id="s1">
+                                <h4 class="font-bold text-stone-800 text-lg">1. 신경차단 (Neurapraxia)</h4>
+                                <p class="text-xs text-stone-500 mt-1 font-medium bg-stone-100 inline-block px-2 py-1 rounded">Sunderland 1도</p>
+                            </div>
+                            
+                            <!-- Group 2 -->
+                            <div class="relative pl-8 space-y-4">
+                                <div class="hierarchy-line"></div>
+                                
+                                <!-- Node 2 -->
+                                <div class="classification-node border-l-stone-300 pl-4 py-2 rounded-r" data-id="s2">
+                                    <div class="hierarchy-connector"></div>
+                                    <h4 class="font-bold text-stone-800">2. 축삭절단 - 초기</h4>
+                                    <p class="text-xs text-stone-500 mt-1">Sunderland 2도 (축삭 손상)</p>
+                                </div>
+                                <!-- Node 3 -->
+                                <div class="classification-node border-l-stone-300 pl-4 py-2 rounded-r" data-id="s3">
+                                    <div class="hierarchy-connector"></div>
+                                    <h4 class="font-bold text-stone-800">3. 축삭절단 - 중기</h4>
+                                    <p class="text-xs text-stone-500 mt-1">Sunderland 3도 (+신경속막)</p>
+                                </div>
+                                <!-- Node 4 -->
+                                <div class="classification-node border-l-stone-300 pl-4 py-2 rounded-r" data-id="s4">
+                                    <div class="hierarchy-connector"></div>
+                                    <h4 class="font-bold text-stone-800">4. 축삭절단 - 말기</h4>
+                                    <p class="text-xs text-stone-500 mt-1">Sunderland 4도 (+신경다발막)</p>
+                                </div>
+                            </div>
+
+                            <!-- Node 5 -->
+                            <div class="classification-node border-l-stone-300 pl-4 py-2 rounded-r" data-id="s5">
+                                <h4 class="font-bold text-stone-800 text-lg">5. 신경절단 (Neurotmesis)</h4>
+                                <p class="text-xs text-stone-500 mt-1 font-medium bg-red-50 text-red-600 inline-block px-2 py-1 rounded">Sunderland 5도 (완전 절단)</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detail Panel -->
+                    <div class="lg:w-7/12 bg-white rounded-2xl shadow-2xl shadow-teal-900/5 border border-teal-100 relative overflow-hidden flex flex-col justify-center p-8 sm:p-12 transition-colors duration-300" id="detail-panel">
+                        <!-- Background Decoration -->
+                        <div class="absolute -right-10 -top-10 w-40 h-40 bg-teal-50 rounded-full blur-3xl z-0"></div>
+                        <div class="absolute -left-10 -bottom-10 w-40 h-40 bg-teal-50 rounded-full blur-3xl z-0"></div>
+                        
+                        <!-- Empty State -->
+                        <div id="detail-placeholder" class="text-center relative z-10 hidden">
+                            <div class="text-4xl mb-4">👈</div>
+                            <p class="text-lg font-medium text-stone-500">분류 항목을 선택하여<br>상세 정보를 확인하세요.</p>
+                        </div>
+
+                        <!-- Content State -->
+                        <div id="detail-content" class="relative z-10 space-y-8">
+                            <div>
+                                <span class="inline-block py-1 px-3 rounded-full bg-teal-100 text-teal-800 text-xs font-bold uppercase mb-3 shadow-sm" id="detail-subtitle">Sunderland 1도</span>
+                                <h3 class="text-3xl font-black text-stone-900 leading-tight" id="detail-title">신경차단 (Neurapraxia)</h3>
+                            </div>
+                            
+                            <div class="grid gap-6">
+                                <div class="bg-stone-50 p-5 rounded-xl border border-stone-100">
+                                    <div class="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">손상 구조</div>
+                                    <div class="text-lg font-medium text-stone-800" id="detail-structure">말이집(Myelin) 손상, 축삭 보존</div>
+                                </div>
+
+                                <div class="flex flex-col sm:flex-row gap-6">
+                                    <div class="flex-1 bg-stone-50 p-5 rounded-xl border border-stone-100">
+                                        <div class="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">왈러 변성</div>
+                                        <div class="text-lg font-medium text-stone-800" id="detail-wallerian">없음</div>
+                                    </div>
+                                    <div class="flex-1 bg-teal-50 p-5 rounded-xl border border-teal-100 ring-1 ring-teal-200">
+                                        <div class="text-xs font-bold text-teal-600 uppercase tracking-wider mb-1">회복 예후</div>
+                                        <div class="text-lg font-bold text-teal-800" id="detail-prognosis">완전 회복 (수일 ~ 수주)</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Recovery Process Section -->
+        <section id="process" class="py-20 bg-white border-y border-stone-100">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl font-bold text-stone-900">회복 순서 및 변성 종류</h2>
+                    <p class="mt-4 text-lg text-stone-600 max-w-2xl mx-auto">
+                        신경 재생은 <span class="highlight-text">하루 1-2mm</span> 속도로 느리게 진행되며, 감각별로 돌아오는 순서가 다릅니다.
+                    </p>
+                </div>
+                
+                <div class="max-w-3xl mx-auto mb-20">
+                    <div class="bg-stone-50 rounded-2xl p-6 border border-stone-200 shadow-sm">
+                        <div class="flex justify-between items-end mb-4 px-2">
+                            <h3 class="text-lg font-bold text-stone-700">기능 회복 순서</h3>
+                            <span class="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-1 rounded">막대 길이가 짧을수록 늦게 회복됨 (순위)</span>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="recoveryChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                    <div class="bg-white p-8 rounded-2xl shadow-lg border border-stone-100 hover:-translate-y-1 transition-transform duration-300">
+                        <div class="w-12 h-12 bg-teal-100 rounded-xl flex items-center justify-center text-2xl mb-6 shadow-inner">⬇️</div>
+                        <h4 class="text-xl font-bold text-stone-900 mb-3">1. 왈러 변성</h4>
+                        <p class="text-stone-600 text-sm leading-relaxed">가장 일반적. 손상 부위에서 <span class="text-teal-600 font-bold">먼쪽(Distal)</span>으로 축삭과 말이집이 분해됩니다. (순행 변성)</p>
+                    </div>
+                    <div class="bg-white p-8 rounded-2xl shadow-lg border border-stone-100 hover:-translate-y-1 transition-transform duration-300">
+                        <div class="w-12 h-12 bg-stone-100 rounded-xl flex items-center justify-center text-2xl mb-6 shadow-inner">⬆️</div>
+                        <h4 class="text-xl font-bold text-stone-900 mb-3">2. 역행 변성</h4>
+                        <p class="text-stone-600 text-sm leading-relaxed">손상 부위에서 <span class="text-teal-600 font-bold">몸쪽(Proximal)</span>, 즉 신경세포체 방향으로 변성이 진행됩니다. (니슬 소체 용해)</p>
+                    </div>
+                    <div class="bg-white p-8 rounded-2xl shadow-lg border border-stone-100 hover:-translate-y-1 transition-transform duration-300">
+                        <div class="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center text-2xl mb-6 shadow-inner">🔗</div>
+                        <h4 class="text-xl font-bold text-stone-900 mb-3">3. 연접횡단 변성</h4>
+                        <p class="text-stone-600 text-sm leading-relaxed">손상된 신경과 연결된 <span class="text-teal-600 font-bold">다음 신경세포</span>까지 변성이 확산되는 현상입니다.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Diagnosis Section -->
+        <section id="diagnosis" class="py-20 bg-stone-50">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl font-bold text-stone-900">증상 및 진단 평가</h2>
+                    <p class="mt-4 text-lg text-stone-600 max-w-2xl mx-auto">
+                        임상적 양상과 이를 확인하기 위한 핵심 검사법입니다.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+                    <!-- Symptoms Card -->
+                    <div class="bg-white p-8 rounded-3xl shadow-xl border border-stone-100">
+                        <h3 class="text-2xl font-bold text-stone-900 border-b border-stone-100 pb-4 mb-6 flex items-center">
+                            <span class="w-2 h-8 bg-yellow-400 rounded-full mr-3"></span>임상 양상
+                        </h3>
+                        <ul class="space-y-6">
+                            <li class="flex items-start group">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-2xl bg-yellow-50 flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform">⚡️</div>
+                                <div class="ml-5">
+                                    <h4 class="font-bold text-stone-900 text-lg">감각 변화</h4>
+                                    <p class="text-stone-500 mt-1 text-sm">감각 소실(음성) 또는 찌릿함, 과민(양성)</p>
+                                </div>
+                            </li>
+                            <li class="flex items-start group">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-2xl bg-red-50 flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform">💪</div>
+                                <div class="ml-5">
+                                    <h4 class="font-bold text-stone-900 text-lg">운동 변화</h4>
+                                    <p class="text-stone-500 mt-1 text-sm">이완성 마비, 건반사 소실, 근위축</p>
+                                </div>
+                            </li>
+                            <li class="flex items-start group">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform">💧</div>
+                                <div class="ml-5">
+                                    <h4 class="font-bold text-stone-900 text-lg">자율신경 변화</h4>
+                                    <p class="text-stone-500 mt-1 text-sm">땀 분비 소실, 피부 번들거림, 손발톱 손상</p>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Diagnosis Card -->
+                    <div class="bg-white p-8 rounded-3xl shadow-xl border border-stone-100">
+                        <h3 class="text-2xl font-bold text-stone-900 border-b border-stone-100 pb-4 mb-6 flex items-center">
+                            <span class="w-2 h-8 bg-teal-500 rounded-full mr-3"></span>진단 평가
+                        </h3>
+                        <ul class="space-y-6">
+                            <li class="flex items-start group">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-2xl bg-green-50 flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform">🩺</div>
+                                <div class="ml-5">
+                                    <h4 class="font-bold text-stone-900 text-lg">티넬 징후 (Tinel's sign)</h4>
+                                    <p class="text-stone-500 mt-1 text-sm">타진 시 찌릿함 = <span class="text-green-600 font-bold">재생 중 (양성)</span></p>
+                                </div>
+                            </li>
+                            <li class="flex items-start group">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform">📉</div>
+                                <div class="ml-5">
+                                    <h4 class="font-bold text-stone-900 text-lg">근전도/신경전도 (EMG/NCV)</h4>
+                                    <p class="text-stone-500 mt-1 text-sm">잔떨림 전위 확인, 전도 속도 및 차단 측정</p>
+                                </div>
+                            </li>
+                            <li class="flex items-start group">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform">🤚</div>
+                                <div class="ml-5">
+                                    <h4 class="font-bold text-stone-900 text-lg">주름 검사 (Wrinkle test)</h4>
+                                    <p class="text-stone-500 mt-1 text-sm">온수 침수 시 주름 없음 = <span class="text-orange-600 font-bold">손상 (양성)</span></p>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Treatment Section -->
+        <section id="treatment" class="py-20 bg-teal-900 text-white">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl font-bold">치료 및 관리</h2>
+                    <p class="mt-4 text-lg text-teal-100/80 max-w-2xl mx-auto">
+                        기능 회복을 위한 단계별 중재 방법입니다.
+                    </p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="group bg-white/5 p-6 rounded-2xl backdrop-blur-md border border-white/10 hover:bg-white/10 hover:border-teal-300/50 transition-all duration-300 hover:-translate-y-1">
+                        <div class="w-10 h-10 bg-teal-500/20 rounded-lg mb-4 flex items-center justify-center text-teal-200 font-bold text-xl group-hover:bg-teal-400 group-hover:text-teal-900 transition-colors">1</div>
+                        <h3 class="text-xl font-bold text-teal-50 mb-2">운동 치료 (PT)</h3>
+                        <p class="text-sm text-teal-100/60 leading-relaxed">관절가동범위(ROM) 운동으로 구축 예방, 근력 회복에 따른 점진적 강화 운동 실시</p>
+                    </div>
+                    <div class="group bg-white/5 p-6 rounded-2xl backdrop-blur-md border border-white/10 hover:bg-white/10 hover:border-teal-300/50 transition-all duration-300 hover:-translate-y-1">
+                        <div class="w-10 h-10 bg-teal-500/20 rounded-lg mb-4 flex items-center justify-center text-teal-200 font-bold text-xl group-hover:bg-teal-400 group-hover:text-teal-900 transition-colors">2</div>
+                        <h3 class="text-xl font-bold text-teal-50 mb-2">물리인자치료</h3>
+                        <p class="text-sm text-teal-100/60 leading-relaxed">탈신경근의 위축을 지연시키기 위해 <span class="text-white font-bold">단속직류(IDC)</span> 등 전기 자극 치료 적용</p>
+                    </div>
+                    <div class="group bg-white/5 p-6 rounded-2xl backdrop-blur-md border border-white/10 hover:bg-white/10 hover:border-teal-300/50 transition-all duration-300 hover:-translate-y-1">
+                        <div class="w-10 h-10 bg-teal-500/20 rounded-lg mb-4 flex items-center justify-center text-teal-200 font-bold text-xl group-hover:bg-teal-400 group-hover:text-teal-900 transition-colors">3</div>
+                        <h3 class="text-xl font-bold text-teal-50 mb-2">보조도구</h3>
+                        <p class="text-sm text-teal-100/60 leading-relaxed">마비된 근육이 과도하게 늘어나는 것을 방지하고 변형을 예방 (예: 손목 부목)</p>
+                    </div>
+                    <div class="group bg-white/5 p-6 rounded-2xl backdrop-blur-md border border-white/10 hover:bg-white/10 hover:border-teal-300/50 transition-all duration-300 hover:-translate-y-1">
+                        <div class="w-10 h-10 bg-teal-500/20 rounded-lg mb-4 flex items-center justify-center text-teal-200 font-bold text-xl group-hover:bg-teal-400 group-hover:text-teal-900 transition-colors">4</div>
+                        <h3 class="text-xl font-bold text-teal-50 mb-2">수술적 관리</h3>
+                        <p class="text-sm text-teal-100/60 leading-relaxed">완전 절단(5도) 시 신경봉합술 시행. 결손이 클 경우 장딴지신경 이식술 고려</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="py-12 bg-stone-900 text-stone-500 border-t border-stone-800">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p class="text-sm font-medium tracking-wide">&copy; GSS PT Lecture</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // Classification Data
+            const classificationData = {
+              s1: { 
+                  title: "1도 손상 (신경차단)", 
+                  subtitle: "Neurapraxia (Seddon) / 1st Degree (Sunderland)", 
+                  structure: "말이집(Myelin) 손상, 축삭 보존", 
+                  wallerian: "없음 (No Wallerian Degeneration)", 
+                  prognosis: "완전 회복 (수일 ~ 수주)" 
+              },
+              s2: { 
+                  title: "2도 손상 (축삭절단 - 초기)", 
+                  subtitle: "Axonotmesis (Seddon) / 2nd Degree (Sunderland)", 
+                  structure: "축삭(Axon) 손상, 신경속막 보존", 
+                  wallerian: "있음 (Wallerian Degeneration)", 
+                  prognosis: "완전 회복 (월 단위, 1일 1-2mm 재생)" 
+              },
+              s3: { 
+                  title: "3도 손상 (축삭절단 - 중기)", 
+                  subtitle: "Axonotmesis (Seddon) / 3rd Degree (Sunderland)", 
+                  structure: "축삭 + 신경속막(Endoneurium) 손상", 
+                  wallerian: "있음 (Wallerian Degeneration)", 
+                  prognosis: "불완전 회복 (흉터 조직이 재생 방해)" 
+              },
+              s4: { 
+                  title: "4도 손상 (축삭절단 - 말기)", 
+                  subtitle: "Axonotmesis (Seddon) / 4th Degree (Sunderland)", 
+                  structure: "축삭 + 속막 + 신경다발막(Perineurium) 손상", 
+                  wallerian: "있음 (Wallerian Degeneration)", 
+                  prognosis: "불완전 회복 (수술적 중재 필요)" 
+              },
+              s5: { 
+                  title: "5도 손상 (신경절단)", 
+                  subtitle: "Neurotmesis (Seddon) / 5th Degree (Sunderland)", 
+                  structure: "신경 전체(신경바깥막까지) 완전 절단", 
+                  wallerian: "있음 (Wallerian Degeneration)", 
+                  prognosis: "자연 회복 불가능 (수술 필수)" 
+              }
+            };
+
+            const classificationDetails = {
+              placeholder: document.getElementById('detail-placeholder'),
+              content: document.getElementById('detail-content'),
+              title: document.getElementById('detail-title'),
+              subtitle: document.getElementById('detail-subtitle'),
+              structure: document.getElementById('detail-structure'),
+              wallerian: document.getElementById('detail-wallerian'),
+              prognosis: document.getElementById('detail-prognosis')
+            };
+
+            const nodes = document.querySelectorAll('.classification-node');
+            
+            // Initialize with first item active (Desktop experience improvement)
+            const initializeSelection = () => {
+                // Optional: if you want the first item to be pre-selected
+                // const firstNode = nodes[0];
+                // if(firstNode) firstNode.click();
+            };
+
+            nodes.forEach(node => {
+              node.addEventListener('click', (e) => {
+                // Remove active class from all
+                nodes.forEach(n => n.classList.remove('active'));
+                
+                const currentNode = e.currentTarget;
+                currentNode.classList.add('active');
+
+                const id = currentNode.dataset.id;
+                const data = classificationData[id];
+                
+                if (data) {
+                  classificationDetails.placeholder.classList.add('hidden');
+                  classificationDetails.content.classList.remove('hidden');
+                  
+                  // Update content with simple fade effect could be added here
+                  classificationDetails.title.textContent = data.title;
+                  classificationDetails.subtitle.textContent = data.subtitle;
+                  classificationDetails.structure.textContent = data.structure;
+                  classificationDetails.wallerian.textContent = data.wallerian;
+                  classificationDetails.prognosis.textContent = data.prognosis;
+                }
+              });
+            });
+
+            // Chart Logic
+            const ctx = document.getElementById('recoveryChart').getContext('2d');
+            const chartData = {
+                labels: ["운동신경", "고유수용성감각", "촉각", "온도감각", "통각", "교감신경"],
+                values: [6, 5, 4, 3, 2, 1] 
+            };
+            
+            new Chart(ctx, {
+              type: 'bar',
+              data: {
+                labels: chartData.labels,
+                datasets: [{
+                  label: '회복 순위 (낮을수록 빠름)',
+                  data: chartData.values,
+                  backgroundColor: [
+                    '#0f766e', // 운동신경 (느림 - 진함)
+                    '#14b8a6', 
+                    '#2dd4bf', 
+                    '#5eead4', 
+                    '#99f6e4', 
+                    '#ccfbf1'  // 교감신경 (빠름 - 연함)
+                  ],
+                  borderRadius: 6,
+                  borderSkipped: false,
+                  barThickness: 20,
+                }]
+              },
+              options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                  x: {
+                    display: false, // Hide X axis numbers for cleaner look
+                    beginAtZero: true,
+                    max: 7
+                  },
+                  y: {
+                    grid: { display: false },
+                    ticks: { font: { family: "'Noto Sans KR', sans-serif", size: 14, weight: '500' }, color: '#44403c' }
+                  }
+                },
+                plugins: {
+                  legend: { display: false },
+                  tooltip: {
+                    backgroundColor: 'rgba(13, 148, 136, 0.9)',
+                    titleFont: { family: "'Noto Sans KR', sans-serif" },
+                    bodyFont: { family: "'Noto Sans KR', sans-serif" },
+                    padding: 12,
+                    cornerRadius: 8,
+                    callbacks: {
+                      label: function(context) {
+                        const rank = context.raw;
+                        const label = context.label;
+                        let desc = '';
+                        if(rank === 1) desc = '가장 빠름';
+                        else if(rank === 6) desc = '가장 느림';
+                        else desc = `${rank}번째`;
+                        return `${desc} 회복`;
+                      }
+                    }
+                  }
+                },
+                animation: {
+                    duration: 1500,
+                    easing: 'easeOutQuart'
+                }
+              }
+            });
+
+            // Trigger default selection
+            if(nodes.length > 0) nodes[0].click();
+        });
+    </script>
+</body>
+</html>
